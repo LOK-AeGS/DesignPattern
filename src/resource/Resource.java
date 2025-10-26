@@ -1,4 +1,7 @@
 package resource;
 
-public class Resource {
+public interface Resource {
+  String getName();
+  int getDeposit();
+  boolean isAvailable();
 }

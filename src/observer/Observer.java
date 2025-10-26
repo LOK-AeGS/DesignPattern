@@ -1,2 +1,5 @@
-package observer;public class Observer {
+package observer;
+
+public interface Observer {
+  void update(Subject subject);
 }
