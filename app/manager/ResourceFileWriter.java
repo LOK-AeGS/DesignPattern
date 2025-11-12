@@ -1,38 +1,49 @@
 package manager;
 
-import java.io.BufferedWriter;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.io.*;
+import java.util.HashSet;
+import java.util.Set;
 
 public class ResourceFileWriter {
 
-  private static final String FILE_NAME = "resources.txt";  // 프로젝트 내부 파일
+  private static final String FILE_NAME = "resources.txt";
+  private static final Set<String> existingNames = new HashSet<>();
 
-  /**
-   * 자원 1개를 파일에 Append 저장
-   * 포맷: TYPE, NAME, DEPOSIT
-   */
-  public static void appendResource(String type, String name, int deposit) {
-    String line = String.format("%s, %s, %d", type, name, deposit);
+  static {
+    loadExistingNames();
+  }
 
-    try {
-      Path path = Paths.get(FILE_NAME);
+  private static void loadExistingNames() {
+    File file = new File(FILE_NAME);
+    if (!file.exists()) return;
 
-      // 파일이 없으면 생성
-      if (!Files.exists(path)) {
-        Files.createFile(path);
+    try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+      String line;
+      while ((line = br.readLine()) != null) {
+        if (!line.trim().isEmpty()) {
+          String[] parts = line.split(",");
+          existingNames.add(parts[1].trim()); // name 저장
+        }
       }
-
-      try (BufferedWriter writer = Files.newBufferedWriter(
-          path, StandardCharsets.UTF_8, StandardOpenOption.APPEND)) {
-
-        writer.write(line);
-        writer.newLine();
-      }
-
     } catch (IOException e) {
-      System.out.println("[파일 저장 오류] " + e.getMessage());
+      System.out.println("이름 로드 실패: " + e.getMessage());
+    }
+  }
+
+  public static boolean appendResource(String type, String name, int deposit) {
+    // 중복 검사
+    if (existingNames.contains(name)) {
+      return false;
+    }
+
+    try (BufferedWriter bw = new BufferedWriter(new FileWriter(FILE_NAME, true))) {
+      bw.write(type + ", " + name + ", " + deposit);
+      bw.newLine();
+      existingNames.add(name); // 새 이름 추가
+      return true;
+    } catch (IOException e) {
+      System.out.println("파일 저장 실패: " + e.getMessage());
+      return false;
     }
   }
 }

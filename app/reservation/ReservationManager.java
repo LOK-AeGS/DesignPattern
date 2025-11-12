@@ -64,6 +64,17 @@ public class ReservationManager implements Subject {
           r.getName(), r.isAvailable(), r.getDeposit());
     }
   }
+  public void saveReservation(Reservation r) {
+    // reservations 리스트에 추가
+    // notifyObservers() 호출
+  }
+  public boolean hasTimeConflict(Resource resource, Date start, Date end) {
+    // 해당 자원에 대해 시간 겹침 체크
+    return reservations.stream().anyMatch(r ->
+        r.getResource().equals(resource) &&
+            r.isOverlapping(start, end)
+    );
+  }
 
 
 
