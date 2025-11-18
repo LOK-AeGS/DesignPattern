@@ -66,7 +66,7 @@ public class UserFrame extends JFrame {
     // 목록 로드
     reloadLists();
 
-    // ✅ 강의실 예약 (Factory 적용)
+    // 강의실 예약 (Factory 적용)
     reserveBtn.addActionListener(e -> {
       int idx = reservableList.getSelectedIndex();
       if (idx < 0) {
@@ -76,11 +76,14 @@ public class UserFrame extends JFrame {
 
       ReservableResource resource = manager.getReservables().get(idx);
 
+      String slotText = slotField.getText().trim();
+      TimeSlot slot = new TimeSlot(slotText);
+
       try {
         Date date = new SimpleDateFormat("yyyy-MM-dd").parse(dateField.getText().trim());
 
         ReservationFactory factory = new LectureReservationFactory(manager);
-        factory.create(user, resource, date, null);   // end = null
+        factory.create(user, resource, date, null, slot);   // end = null
 
         JOptionPane.showMessageDialog(this, "예약 성공!");
       } catch (Exception ex) {
@@ -88,7 +91,7 @@ public class UserFrame extends JFrame {
       }
     });
 
-    // ✅ 대여 (Factory 적용)
+    // 대여 (Factory 적용)
     rentBtn.addActionListener(e -> {
       int idx = rentableList.getSelectedIndex();
       if (idx < 0) {
@@ -98,13 +101,15 @@ public class UserFrame extends JFrame {
 
       RentableResource item = manager.getRentables().get(idx);
 
+
       ReservationFactory factory = new ItemReservationFactory(manager);
-      factory.create(user, item, new Date(), null);
+      TimeSlot slot = null;
+      factory.create(user, item, new Date(), null, slot);
 
       JOptionPane.showMessageDialog(this, "대여 성공!");
     });
 
-    // ❗ 반납은 팩토리 X (생성 아님)
+    // 반납은 팩토리 X (생성 아님)
     returnBtn.addActionListener(e -> {
       int idx = rentableList.getSelectedIndex();
       if (idx < 0) {
