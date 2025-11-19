@@ -26,7 +26,7 @@ public class Admin extends User {
       return false;
     }
 
-    manager.registerResource(String.valueOf(type), name, deposit);
+    manager.registerResource(type, name, deposit);
     System.out.println("[성공] 자원 등록 및 파일 저장 완료!");
     return true;
   }
