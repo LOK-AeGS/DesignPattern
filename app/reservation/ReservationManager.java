@@ -1,75 +1,93 @@
+// src/reservation/ReservationManager.java
 package reservation;
 
-import manager.ResourceFactory;
-
+import java.util.*;
+import observer.Observer;
 import observer.Subject;
-import observer.EventType;
+import resource.*;
+import manager.*;
 
-import reservation.factory.LectureReservationFactory;
-import resource.ReservableResource;
-import resource.RentableResource;
-import resource.Resource;
-
-import resource.SimpleItem;
-import resource.SimpleLectureRoom;
-
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-
-public class ReservationManager extends Subject {
-
+public class ReservationManager implements Subject {
   private final List<Reservation> reservations = new ArrayList<>();
   private final List<ReservableResource> reservableResources = new ArrayList<>();
   private final List<RentableResource> rentableResources = new ArrayList<>();
+  private final List<Observer> observers = new ArrayList<>();
 
+  // [신규] enum 직접 받는 오버로드(터미널 입력에서 안전)
+  public void registerResource(ResourceType kind, String name, int deposit) {
+    ResourceFactory factory = switch (kind) {
+      case LECTURE -> new LectureRoomFactory();
+      case ITEM -> new ItemFactory();
+    };
+    Resource created = factory.createResource(name, deposit);
 
-  // ======================== 자원 등록 ========================
+    if (created instanceof ReservableResource rr) {
+      reservableResources.add(rr);
+    } else if (created instanceof RentableResource er) {
+      rentableResources.add(er);
+    }
+    notifyObservers();
+  }
 
-  /** 문자열 기반 등록 (ResourceBatchLoader에서 호출됨) */
-  public void registerResource(String typeStr, String name, int deposit) {
+  // 기존 String 버전도 유지(호환)
+  public void registerResource(String type, String name, int deposit) {
+    ResourceType kind = ResourceType.valueOf(type.toUpperCase());
+    ResourceFactory factory = switch (kind) {
+      case LECTURE -> new LectureRoomFactory();
+      case ITEM    -> new ItemFactory();
+    };
 
-    Resource resource;
+    Resource created = factory.createResource(name, deposit);
 
-    switch (typeStr.toUpperCase()) {
-      case "LECTURE":
-        resource = new SimpleLectureRoom(name, deposit);
-        break;
-
-      case "ITEM":
-        resource = new SimpleItem(name, deposit);
-        break;
-
-      default:
-        throw new IllegalArgumentException("Unknown resource type: " + typeStr);
+    if (created instanceof ReservableResource rr) {
+      reservableResources.add(rr);
+    } else if (created instanceof RentableResource er) {
+      rentableResources.add(er);
     }
 
-    if (resource instanceof ReservableResource reservable) {
-      addReservableResource(reservable);
-    } else if (resource instanceof RentableResource rentable) {
-      addRentableResource(rentable);
+    // ✅ 파일에도 추가 저장
+    manager.ResourceFileWriter.appendResource(type.toUpperCase(), name, deposit);
+
+    notifyObservers();
+  }
+
+  public void showAllResources() {
+    System.out.println("== 예약형 자원 ==");
+    for (ReservableResource r : reservableResources) {
+      System.out.printf("- %s (deposit=%d, available=%s)%n",
+          r.getName(), r.getDeposit(), r.isAvailable());
     }
 
-    System.out.println("[자원 등록 완료] " + resource.getName());
-    notifyObservers(EventType.RESOURCE_ADDED);
+    System.out.println("== 대여형 자원 ==");
+    for (RentableResource r : rentableResources) {
+      System.out.printf("- %s (deposit=%d, inStock=%s)%n",
+          r.getName(), r.isAvailable(), r.getDeposit());
+    }
+  }
+  public void saveReservation(Reservation r) {
+    // reservations 리스트에 추가
+    // notifyObservers() 호출
+  }
+  public boolean hasTimeConflict(Resource resource, Date start, Date end) {
+    // 해당 자원에 대해 시간 겹침 체크
+    return reservations.stream().anyMatch(r ->
+        r.getResource().equals(resource) &&
+            r.isOverlapping(start, end)
+    );
   }
 
 
-  /** Factory 기반 등록 (UI나 코드 내부에서 직접 호출 시 사용) */
-  public void registerResource(ResourceFactory factory, String name, int deposit) {
 
-    Resource resource = factory.createResource(name, deposit);
-
-    if (resource instanceof ReservableResource reservable) {
-      addReservableResource(reservable);
-    } else if (resource instanceof RentableResource rentable) {
-      addRentableResource(rentable);
-    }
-
-    System.out.println("[자원 등록 완료] " + resource.getName());
-    notifyObservers(EventType.RESOURCE_ADDED);
+  // Observer/기타 기본 뼈대
+  public void addReservation(Reservation res) {
   }
 
+  public List<Reservation> getReservationsByUser(String userId) {
+    return new ArrayList<>();
+  }
+
+  public void getAvailability(String resourceId, Date date) {
+  }
 
   public void addReservableResource(ReservableResource r) {
     reservableResources.add(r);
@@ -79,59 +97,37 @@ public class ReservationManager extends Subject {
     rentableResources.add(r);
   }
 
-  public List<ReservableResource> getReservables() {
-    return reservableResources;
+  // Observer 구현
+  @Override
+  public void registerObserver(Observer o) {
+    observers.add(o);
   }
 
-  public List<RentableResource> getRentables() {
-    return rentableResources;
+  @Override
+  public void removeObserver(Observer o) {
+    observers.remove(o);
   }
 
-
-  // ======================== 예약 관리 ========================
-
-  public void addReservation(Reservation res) {
-    reservations.add(res);
-    notifyObservers(EventType.RESERVATION_CREATED);
+  @Override
+  public void notifyObservers() {
+    for (Observer o : observers) o.update(this);
   }
 
-  public List<Reservation> getReservationsByUser(String userId) {
-    List<Reservation> list = new ArrayList<>();
-    for (Reservation r : reservations) {
-      if (r.getUser().getStudentId().equals(userId)) {
-        list.add(r);
-      }
-    }
-    return list;
+  // 선택: 카운트 게터(옵저버 출력용)
+  public int getReservableCount() {
+    return reservableResources.size();
   }
 
-
-  public boolean hasTimeConflict(Resource resource, Date start, Date end) {
-    for (Reservation r : reservations) {
-      if (!r.getResource().equals(resource)) continue;
-      if (r.isOverlapping(start, end)) return true;
-    }
-    return false;
+  public int getRentableCount() {
+    return rentableResources.size();
   }
 
-
-  // ======================== 출력 ========================
-
-  public void showAllReservations() {
-    System.out.println("=== 전체 예약 목록 ===");
-    if (reservations.isEmpty()) {
-      System.out.println("(예약 없음)");
-      return;
-    }
-    for (Reservation r : reservations) {
-      System.out.println(r.getDetails());
-    }
+  public java.util.List<resource.ReservableResource> getReservables() {
+    return java.util.List.copyOf(reservableResources);
   }
 
-
-  // ======================== 기타 ========================
-
-  public List<Reservation> getAllReservations() {
-    return reservations;
+  public java.util.List<resource.RentableResource> getRentables() {
+    return java.util.List.copyOf(rentableResources);
   }
 }
+

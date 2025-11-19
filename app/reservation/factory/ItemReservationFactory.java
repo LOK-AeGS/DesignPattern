@@ -5,7 +5,6 @@ import reservation.Reservation;
 import reservation.ReservationManager;
 import resource.RentableResource;
 import resource.Resource;
-import resource.TimeSlot;
 import user.User;
 
 import java.util.Date;
@@ -22,11 +21,6 @@ public class ItemReservationFactory extends ReservationFactory {
   }
 
   @Override
-  protected Reservation build(User user, Resource resource, Date start, Date end, TimeSlot slot) {
-    return null;
-  }
-
-  @Override
   protected void validate(User user, Resource resource, Date start, Date end) {
     super.validate(user, resource, start, end);
 
@@ -36,7 +30,7 @@ public class ItemReservationFactory extends ReservationFactory {
 
     RentableResource item = (RentableResource) resource;
 
-    // 대여 가능한지 확인
+    // ✅ 대여 가능한지 확인
     if (!item.checkStock()) {
       throw new IllegalStateException("해당 물품은 현재 대여 불가합니다. (재고 없음)");
     }
